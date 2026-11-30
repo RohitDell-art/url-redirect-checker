@@ -28,7 +28,7 @@ pip install -r requirements.txt
 Or install manually:
 
 ```bash
-pip install requests python-dotenv
+pip install requests
 ```
 
 ## Step 3: Review the CSV File
@@ -116,7 +116,7 @@ git push
 ### "ModuleNotFoundError: No module named 'requests'"
 Install the required packages:
 ```bash
-pip install requests python-dotenv
+pip install requests
 ```
 
 ### "File not found: Redirect Test Sheet.csv"
