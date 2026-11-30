@@ -45,11 +45,14 @@ This will:
 - Test each redirect
 - Generate `redirect_report.html` with results
 
-### CSV Format
+### Setting Up Your CSV File
 
-The CSV file should have the following columns:
-- `Url` - The source URL to test
-- `Should Redirect To` - The expected destination URL after redirect
+The CSV file is not included in the repository (to keep test data private). You need to create your own:
+
+1. Create a file named `Redirect Test Sheet.csv` in the same directory as the script
+2. Add the following columns:
+   - `Url` - The source URL to test
+   - `Should Redirect To` - The expected destination URL after redirect
 
 Example:
 ```csv
