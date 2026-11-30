@@ -4,13 +4,14 @@ A Python script that tests URL redirects and generates an HTML report with the r
 
 ## Features
 
-- Reads test cases from CSV file OR SharePoint Excel file
+- Reads test cases from CSV file OR Excel file
 - Checks if source URLs redirect to expected destinations
 - Generates a detailed HTML report with pass/fail status
 - Supports Power Automate webhook notifications
 - Supports email notifications for failures
 - Scheduler mode for automated weekly runs
-- Automatic fallback to local CSV if SharePoint is not configured
+- Automatic fallback to CSV if Excel file is not found
+- Handles locked Excel files by creating temporary copies
 
 ## Prerequisites
 
@@ -42,43 +43,21 @@ python redirect_checker.py
 ```
 
 This will:
-- Read URLs from `Redirect Test Sheet.csv`
+- Read URLs from `Redirect Sheet.xlsx` (if found) or `Redirect Test Sheet.csv` (fallback)
 - Test each redirect
 - Generate `redirect_report.html` with results
 
-### CSV Format
+### File Format
 
-The CSV file should have the following columns:
-- `Url` - The source URL to test
-- `Should Redirect To` - The expected destination URL after redirect
+The script supports both CSV and Excel files. Place either file in the same directory as the script:
 
-### SharePoint Integration (Optional)
+**CSV Format (`Redirect Test Sheet.csv`):**
+- Columns: `Url` and `Should Redirect To`
 
-To read the redirect test data from a SharePoint Excel file instead of CSV:
-
-1. **Configure Environment Variables:**
-   - Copy `.env.example` to `.env`
-   - Fill in the SharePoint configuration:
-     ```
-     SHAREPOINT_URL=https://yourcompany.sharepoint.com
-     SHAREPOINT_SITE=YourSiteName
-     SHAREPOINT_FILE=Redirect Sheet.xlsx
-     ```
-
-2. **Run the Script:**
-   - When you run the script, it will open a browser window
-   - Sign in with your Microsoft account
-   - Grant permission to access your SharePoint files
-   - The script will then download and read the Excel file
-
-3. **Excel File Format:**
-   - The Excel file should have columns: `Url` and `Should Redirect To`
-   - Same format as the CSV file
-
-**Note:** 
-- Uses interactive authentication - no Azure AD app registration required
-- You'll need to sign in each time you run the script (or use a token cache)
-- If SharePoint credentials are not configured, the script will automatically fall back to the local CSV file
+**Excel Format (`Redirect Sheet.xlsx`):**
+- Same columns as CSV: `Url` and `Should Redirect To`
+- The script will automatically try to read from Excel first, then fall back to CSV
+- If the Excel file is locked (open in Excel or syncing), the script creates a temporary copy
 
 Example:
 ```csv

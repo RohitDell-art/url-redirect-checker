@@ -3,16 +3,19 @@ import requests
 import os
 import smtplib
 import time
+import shutil
 import pandas as pd
 from datetime import datetime
 from urllib.parse import urlparse
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-import msal
 
 try:
     from dotenv import load_dotenv
-    load_dotenv()
+    # Load .env from the script's directory
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    env_path = os.path.join(script_dir, '.env')
+    load_dotenv(env_path)
 except ImportError:
     pass
 
@@ -162,90 +165,36 @@ def send_power_automate_notification(results, passed, failed):
     except Exception as e:
         print(f"Failed to send Power Automate notification: {e}")
 
-def read_from_sharepoint():
-    """Read redirect test data from SharePoint Excel file using interactive authentication"""
-    sharepoint_url = os.environ.get('SHAREPOINT_URL')
-    sharepoint_site = os.environ.get('SHAREPOINT_SITE')
-    sharepoint_file = os.environ.get('SHAREPOINT_FILE')
+def read_from_excel():
+    """Read redirect test data from local Excel file"""
+    excel_file = "Redirect Sheet.xlsx"
     
-    # If SharePoint credentials are not set, fall back to local CSV
-    if not all([sharepoint_url, sharepoint_site, sharepoint_file]):
-        print("SharePoint credentials not configured. Using local CSV file.")
+    if not os.path.exists(excel_file):
+        print(f"Excel file '{excel_file}' not found. Using local CSV file.")
         return None
     
     try:
-        # Microsoft Graph API configuration
-        client_id = "1b730954-1685-45b9-81f7-735a65cf5d6a"  # PowerShell client ID (public)
-        authority = f"https://login.microsoftonline.com/common"
-        scopes = ["https://graph.microsoft.com/.default"]
+        # Try to read directly first
+        df = pd.read_excel(excel_file)
         
-        # Create MSAL application
-        app = msal.PublicClientApplication(client_id, authority=authority)
+        # Convert to list of dictionaries
+        data = []
+        for _, row in df.iterrows():
+            data.append({
+                'Url': row.get('Url', ''),
+                'Should Redirect To': row.get('Should Redirect To', '')
+            })
         
-        # Interactive login
-        print("Opening browser for Microsoft authentication...")
-        result = app.acquire_token_interactive(scopes=scopes)
-        
-        if "access_token" in result:
-            access_token = result["access_token"]
-            
-            # Get site ID from site name
-            site_endpoint = f"https://graph.microsoft.com/v1.0/sites/{sharepoint_url}:/sites/{sharepoint_site}"
-            headers = {"Authorization": f"Bearer {access_token}"}
-            
-            response = requests.get(site_endpoint, headers=headers)
-            if response.status_code != 200:
-                print(f"Error accessing SharePoint site: {response.status_code}")
-                print(f"Response: {response.text}")
-                return None
-            
-            site_data = response.json()
-            site_id = site_data.get("id")
-            
-            if not site_id:
-                print("Could not get site ID")
-                return None
-            
-            # Search for the file in the default drive
-            drive_endpoint = f"https://graph.microsoft.com/v1.0/sites/{site_id}/drive/root/children"
-            response = requests.get(drive_endpoint, headers=headers)
-            
-            if response.status_code != 200:
-                print(f"Error accessing drive: {response.status_code}")
-                return None
-            
-            drive_data = response.json()
-            file_item = None
-            
-            for item in drive_data.get("value", []):
-                if item.get("name") == sharepoint_file:
-                    file_item = item
-                    break
-            
-            if not file_item:
-                print(f"File '{sharepoint_file}' not found in SharePoint")
-                return None
-            
-            # Download the file
-            download_url = file_item.get("@microsoft.graph.downloadUrl")
-            if not download_url:
-                print("Could not get download URL")
-                return None
-            
-            file_response = requests.get(download_url)
-            if file_response.status_code != 200:
-                print(f"Error downloading file: {file_response.status_code}")
-                return None
-            
-            # Save to temporary file
-            temp_file = "temp_redirect_sheet.xlsx"
-            with open(temp_file, 'wb') as f:
-                f.write(file_response.content)
-            
-            # Read Excel file
+        print(f"Successfully loaded {len(data)} URLs from Excel file")
+        return data
+    except PermissionError:
+        # File is locked, try to make a copy
+        print("Excel file is locked (possibly open in Excel or syncing). Creating a temporary copy...")
+        try:
+            import shutil
+            temp_file = f"temp_{int(time.time())}_{excel_file}"
+            shutil.copy2(excel_file, temp_file)
             df = pd.read_excel(temp_file)
-            
-            # Clean up temp file
             os.remove(temp_file)
             
             # Convert to list of dictionaries
@@ -256,13 +205,14 @@ def read_from_sharepoint():
                     'Should Redirect To': row.get('Should Redirect To', '')
                 })
             
-            print(f"Successfully loaded {len(data)} URLs from SharePoint")
+            print(f"Successfully loaded {len(data)} URLs from Excel file (via temporary copy)")
             return data
-        else:
-            print(f"Authentication failed: {result.get('error_description', 'Unknown error')}")
+        except Exception as e2:
+            print(f"Error creating temporary copy: {e2}")
+            print("Falling back to local CSV file")
             return None
     except Exception as e:
-        print(f"Error reading from SharePoint: {e}")
+        print(f"Error reading Excel file: {e}")
         print("Falling back to local CSV file")
         return None
 
@@ -325,14 +275,14 @@ def main():
     csv_file = "Redirect Test Sheet.csv"
     output_file = "redirect_report.html"
     
-    # Try to read from SharePoint first
-    sharepoint_data = read_from_sharepoint()
+    # Try to read from Excel file first
+    excel_data = read_from_excel()
     
     results = []
     
-    if sharepoint_data:
-        # Use data from SharePoint
-        for row in sharepoint_data:
+    if excel_data:
+        # Use data from Excel file
+        for row in excel_data:
             source = str(row['Url']).strip()
             expected = str(row['Should Redirect To']).strip()
             
@@ -385,7 +335,7 @@ def main():
                         if error:
                             print(f"  Error: {error}")
         else:
-            print(f"Error: CSV file '{csv_file}' not found and SharePoint not configured.")
+            print(f"Error: CSV file '{csv_file}' not found and Excel file not found.")
             return
     
     generate_html_report(results, output_file)
