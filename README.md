@@ -56,42 +56,29 @@ The CSV file should have the following columns:
 
 To read the redirect test data from a SharePoint Excel file instead of CSV:
 
-1. **Register an App in Azure AD:**
-   - Go to [Azure Portal](https://portal.azure.com)
-   - Navigate to **Microsoft Entra ID** > **App registrations**
-   - Click **New registration**
-   - Name: "Redirect Checker"
-   - Supported account types: "Accounts in this organizational directory only"
-   - Click **Register**
-
-2. **Get Credentials:**
-   - Copy the **Application (client) ID**
-   - Go to **Certificates & secrets** > **New client secret**
-   - Create a secret and copy the **Value** (you won't see it again)
-   - Copy the **Directory (tenant) ID**
-
-3. **Grant Permissions:**
-   - Go to **API permissions** > **Add a permission**
-   - Select **Microsoft Graph** > **Application permissions**
-   - Add: `Sites.Read.All` and `Files.Read.All`
-   - Click **Grant admin consent** (requires admin approval)
-
-4. **Configure Environment Variables:**
+1. **Configure Environment Variables:**
    - Copy `.env.example` to `.env`
    - Fill in the SharePoint configuration:
      ```
      SHAREPOINT_URL=https://yourcompany.sharepoint.com
      SHAREPOINT_SITE=YourSiteName
      SHAREPOINT_FILE=Redirect Sheet.xlsx
-     SHAREPOINT_CLIENT_ID=your-client-id
-     SHAREPOINT_CLIENT_SECRET=your-client-secret
      ```
 
-5. **Excel File Format:**
+2. **Run the Script:**
+   - When you run the script, it will open a browser window
+   - Sign in with your Microsoft account
+   - Grant permission to access your SharePoint files
+   - The script will then download and read the Excel file
+
+3. **Excel File Format:**
    - The Excel file should have columns: `Url` and `Should Redirect To`
    - Same format as the CSV file
 
-**Note:** If SharePoint credentials are not configured, the script will automatically fall back to the local CSV file.
+**Note:** 
+- Uses interactive authentication - no Azure AD app registration required
+- You'll need to sign in each time you run the script (or use a token cache)
+- If SharePoint credentials are not configured, the script will automatically fall back to the local CSV file
 
 Example:
 ```csv

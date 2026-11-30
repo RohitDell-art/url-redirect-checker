@@ -8,8 +8,7 @@ from datetime import datetime
 from urllib.parse import urlparse
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from office365.runtime.auth.authentication_context import AuthenticationContext
-from office365.sharepoint.client_context import ClientContext
+import msal
 
 try:
     from dotenv import load_dotenv
@@ -164,36 +163,84 @@ def send_power_automate_notification(results, passed, failed):
         print(f"Failed to send Power Automate notification: {e}")
 
 def read_from_sharepoint():
-    """Read redirect test data from SharePoint Excel file"""
+    """Read redirect test data from SharePoint Excel file using interactive authentication"""
     sharepoint_url = os.environ.get('SHAREPOINT_URL')
     sharepoint_site = os.environ.get('SHAREPOINT_SITE')
     sharepoint_file = os.environ.get('SHAREPOINT_FILE')
-    client_id = os.environ.get('SHAREPOINT_CLIENT_ID')
-    client_secret = os.environ.get('SHAREPOINT_CLIENT_SECRET')
     
     # If SharePoint credentials are not set, fall back to local CSV
-    if not all([sharepoint_url, sharepoint_site, sharepoint_file, client_id, client_secret]):
+    if not all([sharepoint_url, sharepoint_site, sharepoint_file]):
         print("SharePoint credentials not configured. Using local CSV file.")
         return None
     
     try:
-        # Authenticate with SharePoint
-        ctx_auth = AuthenticationContext(sharepoint_url)
-        if ctx_auth.acquire_token_for_app(client_id, client_secret):
-            ctx = ClientContext(sharepoint_site, ctx_auth)
+        # Microsoft Graph API configuration
+        client_id = "1b730954-1685-45b9-81f7-735a65cf5d6a"  # PowerShell client ID (public)
+        authority = f"https://login.microsoftonline.com/common"
+        scopes = ["https://graph.microsoft.com/.default"]
+        
+        # Create MSAL application
+        app = msal.PublicClientApplication(client_id, authority=authority)
+        
+        # Interactive login
+        print("Opening browser for Microsoft authentication...")
+        result = app.acquire_token_interactive(scopes=scopes)
+        
+        if "access_token" in result:
+            access_token = result["access_token"]
             
-            # Get the file from SharePoint
-            file_url = f"/sites/{sharepoint_site}/Shared Documents/{sharepoint_file}"
-            file = ctx.web.get_file_by_server_relative_url(file_url)
+            # Get site ID from site name
+            site_endpoint = f"https://graph.microsoft.com/v1.0/sites/{sharepoint_url}:/sites/{sharepoint_site}"
+            headers = {"Authorization": f"Bearer {access_token}"}
             
-            # Download file content
-            file_content = file.read()
-            ctx.execute_query()
+            response = requests.get(site_endpoint, headers=headers)
+            if response.status_code != 200:
+                print(f"Error accessing SharePoint site: {response.status_code}")
+                print(f"Response: {response.text}")
+                return None
+            
+            site_data = response.json()
+            site_id = site_data.get("id")
+            
+            if not site_id:
+                print("Could not get site ID")
+                return None
+            
+            # Search for the file in the default drive
+            drive_endpoint = f"https://graph.microsoft.com/v1.0/sites/{site_id}/drive/root/children"
+            response = requests.get(drive_endpoint, headers=headers)
+            
+            if response.status_code != 200:
+                print(f"Error accessing drive: {response.status_code}")
+                return None
+            
+            drive_data = response.json()
+            file_item = None
+            
+            for item in drive_data.get("value", []):
+                if item.get("name") == sharepoint_file:
+                    file_item = item
+                    break
+            
+            if not file_item:
+                print(f"File '{sharepoint_file}' not found in SharePoint")
+                return None
+            
+            # Download the file
+            download_url = file_item.get("@microsoft.graph.downloadUrl")
+            if not download_url:
+                print("Could not get download URL")
+                return None
+            
+            file_response = requests.get(download_url)
+            if file_response.status_code != 200:
+                print(f"Error downloading file: {file_response.status_code}")
+                return None
             
             # Save to temporary file
             temp_file = "temp_redirect_sheet.xlsx"
             with open(temp_file, 'wb') as f:
-                f.write(file_content)
+                f.write(file_response.content)
             
             # Read Excel file
             df = pd.read_excel(temp_file)
@@ -212,7 +259,7 @@ def read_from_sharepoint():
             print(f"Successfully loaded {len(data)} URLs from SharePoint")
             return data
         else:
-            print("Failed to authenticate with SharePoint")
+            print(f"Authentication failed: {result.get('error_description', 'Unknown error')}")
             return None
     except Exception as e:
         print(f"Error reading from SharePoint: {e}")
