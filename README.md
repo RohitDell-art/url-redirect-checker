@@ -47,19 +47,20 @@ This will:
 
 ### Setting Up Your CSV File
 
-The CSV file is not included in the repository (to keep test data private). You need to create your own:
+The CSV file is not included in the repository (to keep test data private). Each user needs to create their own:
 
-1. Create a file named `Redirect Test Sheet.csv` in the same directory as the script
-2. Add the following columns:
+1. Copy the example file:
+   ```bash
+   cp "Redirect Test Sheet.example.csv" "Redirect Test Sheet.csv"
+   ```
+
+2. Edit `Redirect Test Sheet.csv` with your own test URLs
+
+3. The CSV file should have the following columns:
    - `Url` - The source URL to test
    - `Should Redirect To` - The expected destination URL after redirect
 
-Example:
-```csv
-Url,Should Redirect To
-https://outlet.us.dell.com/,https://www.dell.com/en-us/dfh/lp/outlet
-https://outlet.euro.dell.com/,https://www.dell.com/en-gb/dfh/lp/outlet
-```
+The example file shows the format. Your local `Redirect Test Sheet.csv` will not be tracked by Git, so you can modify it without affecting the repository.
 
 ### Scheduler Mode
 
