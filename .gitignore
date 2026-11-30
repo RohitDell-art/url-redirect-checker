@@ -23,12 +23,6 @@ wheels/
 .installed.cfg
 *.egg
 
-# Environment variables
-.env
-
-# CSV file with test data (keep local, don't share)
-# Redirect Test Sheet.csv
-
 # Generated reports
 redirect_report.html
 

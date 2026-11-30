@@ -7,16 +7,12 @@ A Python script that tests URL redirects and generates an HTML report with the r
 - Reads test cases from CSV file
 - Checks if source URLs redirect to expected destinations
 - Generates a detailed HTML report with pass/fail status
-- Supports Power Automate webhook notifications
-- Supports email notifications for failures
-- Scheduler mode for automated weekly runs
 
 ## Prerequisites
 
 - Python 3.6 or higher
 - Required Python packages:
   - `requests`
-  - `python-dotenv` (optional, for environment variables)
 
 ## Installation
 
@@ -28,7 +24,7 @@ cd url-redirect-checker
 
 2. Install required packages:
 ```bash
-pip install requests python-dotenv
+pip install requests
 ```
 
 ## Usage
@@ -53,34 +49,6 @@ The CSV file `Redirect Test Sheet.csv` is included in the repository. It should 
 
 You can edit this file to add or modify test URLs. Your changes can be committed and shared with others.
 
-### Scheduler Mode
-
-Run the script in scheduler mode to execute automatically every Monday at 5:00 PM:
-```bash
-python redirect_checker.py --schedule
-```
-
-Press Ctrl+C to stop the scheduler.
-
-## Environment Variables (Optional)
-
-Create a `.env` file in the same directory to configure notifications:
-
-### Power Automate Notification
-```
-POWER_AUTOMATE_URL=https://your-webhook-url
-```
-
-### Email Notification (for failures only)
-```
-SMTP_SERVER=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USERNAME=your-email@gmail.com
-SMTP_PASSWORD=your-app-password
-FROM_EMAIL=your-email@gmail.com
-TO_EMAIL=recipient@example.com
-```
-
 ## Output
 
 The script generates an HTML report (`redirect_report.html`) with:
@@ -94,9 +62,8 @@ The script generates an HTML report (`redirect_report.html`) with:
 
 ## Troubleshooting
 
-- If you get "ModuleNotFoundError", install the required packages: `pip install requests python-dotenv`
+- If you get "ModuleNotFoundError", install the required packages: `pip install requests`
 - If redirects fail, check your network connection and URL accessibility
-- For scheduler mode, ensure your system is running at the scheduled time
 
 ## License
 

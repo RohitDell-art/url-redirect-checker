@@ -92,39 +92,6 @@ Open `redirect_report.html` in your web browser to view:
 - Color-coded status (green for pass, red for fail)
 - Clickable links for all URLs
 
-## Step 6: (Optional) Configure Notifications
-
-### Power Automate Notification
-
-Create a `.env` file in the same directory and add:
-
-```env
-POWER_AUTOMATE_URL=https://your-webhook-url
-```
-
-### Email Notification (for failures only)
-
-Add to `.env` file:
-
-```env
-SMTP_SERVER=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USERNAME=your-email@gmail.com
-SMTP_PASSWORD=your-app-password
-FROM_EMAIL=your-email@gmail.com
-TO_EMAIL=recipient@example.com
-```
-
-## Step 7: (Optional) Scheduler Mode
-
-To run the script automatically every Monday at 5:00 PM:
-
-```bash
-python redirect_checker.py --schedule
-```
-
-Press Ctrl+C to stop the scheduler.
-
 ## Updating the CSV File
 
 To add or modify test URLs:
