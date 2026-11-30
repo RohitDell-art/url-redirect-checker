@@ -3,10 +3,13 @@ import requests
 import os
 import smtplib
 import time
+import pandas as pd
 from datetime import datetime
 from urllib.parse import urlparse
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from office365.runtime.auth.authentication_context import AuthenticationContext
+from office365.sharepoint.client_context import ClientContext
 
 try:
     from dotenv import load_dotenv
@@ -160,6 +163,62 @@ def send_power_automate_notification(results, passed, failed):
     except Exception as e:
         print(f"Failed to send Power Automate notification: {e}")
 
+def read_from_sharepoint():
+    """Read redirect test data from SharePoint Excel file"""
+    sharepoint_url = os.environ.get('SHAREPOINT_URL')
+    sharepoint_site = os.environ.get('SHAREPOINT_SITE')
+    sharepoint_file = os.environ.get('SHAREPOINT_FILE')
+    client_id = os.environ.get('SHAREPOINT_CLIENT_ID')
+    client_secret = os.environ.get('SHAREPOINT_CLIENT_SECRET')
+    
+    # If SharePoint credentials are not set, fall back to local CSV
+    if not all([sharepoint_url, sharepoint_site, sharepoint_file, client_id, client_secret]):
+        print("SharePoint credentials not configured. Using local CSV file.")
+        return None
+    
+    try:
+        # Authenticate with SharePoint
+        ctx_auth = AuthenticationContext(sharepoint_url)
+        if ctx_auth.acquire_token_for_app(client_id, client_secret):
+            ctx = ClientContext(sharepoint_site, ctx_auth)
+            
+            # Get the file from SharePoint
+            file_url = f"/sites/{sharepoint_site}/Shared Documents/{sharepoint_file}"
+            file = ctx.web.get_file_by_server_relative_url(file_url)
+            
+            # Download file content
+            file_content = file.read()
+            ctx.execute_query()
+            
+            # Save to temporary file
+            temp_file = "temp_redirect_sheet.xlsx"
+            with open(temp_file, 'wb') as f:
+                f.write(file_content)
+            
+            # Read Excel file
+            df = pd.read_excel(temp_file)
+            
+            # Clean up temp file
+            os.remove(temp_file)
+            
+            # Convert to list of dictionaries
+            data = []
+            for _, row in df.iterrows():
+                data.append({
+                    'Url': row.get('Url', ''),
+                    'Should Redirect To': row.get('Should Redirect To', '')
+                })
+            
+            print(f"Successfully loaded {len(data)} URLs from SharePoint")
+            return data
+        else:
+            print("Failed to authenticate with SharePoint")
+            return None
+    except Exception as e:
+        print(f"Error reading from SharePoint: {e}")
+        print("Falling back to local CSV file")
+        return None
+
 def send_email_notification(results, failed_count):
     smtp_server = os.environ.get('SMTP_SERVER')
     smtp_port = int(os.environ.get('SMTP_PORT', '587'))
@@ -219,12 +278,19 @@ def main():
     csv_file = "Redirect Test Sheet.csv"
     output_file = "redirect_report.html"
     
+    # Try to read from SharePoint first
+    sharepoint_data = read_from_sharepoint()
+    
     results = []
-    with open(csv_file, 'r', encoding='utf-8') as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            source = row['Url'].strip()
-            expected = row['Should Redirect To'].strip()
+    
+    if sharepoint_data:
+        # Use data from SharePoint
+        for row in sharepoint_data:
+            source = str(row['Url']).strip()
+            expected = str(row['Should Redirect To']).strip()
+            
+            if not source or not expected:
+                continue
             
             print(f"Checking: {source}")
             is_match, actual, error = check_redirect(source, expected)
@@ -244,6 +310,36 @@ def main():
                 print(f"  Actual: {actual}")
                 if error:
                     print(f"  Error: {error}")
+    else:
+        # Fall back to local CSV file
+        if os.path.exists(csv_file):
+            with open(csv_file, 'r', encoding='utf-8') as f:
+                reader = csv.DictReader(f)
+                for row in reader:
+                    source = row['Url'].strip()
+                    expected = row['Should Redirect To'].strip()
+                    
+                    print(f"Checking: {source}")
+                    is_match, actual, error = check_redirect(source, expected)
+                    
+                    results.append({
+                        'source': source,
+                        'expected': expected,
+                        'actual': actual or 'N/A',
+                        'status': 'pass' if is_match else 'fail',
+                        'error': error
+                    })
+                    
+                    status = "[PASS]" if is_match else "[FAIL]"
+                    print(f"  {status}")
+                    if not is_match:
+                        print(f"  Expected: {expected}")
+                        print(f"  Actual: {actual}")
+                        if error:
+                            print(f"  Error: {error}")
+        else:
+            print(f"Error: CSV file '{csv_file}' not found and SharePoint not configured.")
+            return
     
     generate_html_report(results, output_file)
     
