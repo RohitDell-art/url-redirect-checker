@@ -45,22 +45,13 @@ This will:
 - Test each redirect
 - Generate `redirect_report.html` with results
 
-### Setting Up Your CSV File
+### CSV Format
 
-The CSV file is not included in the repository (to keep test data private). Each user needs to create their own:
+The CSV file `Redirect Test Sheet.csv` is included in the repository. It should have the following columns:
+- `Url` - The source URL to test
+- `Should Redirect To` - The expected destination URL after redirect
 
-1. Copy the example file:
-   ```bash
-   cp "Redirect Test Sheet.example.csv" "Redirect Test Sheet.csv"
-   ```
-
-2. Edit `Redirect Test Sheet.csv` with your own test URLs
-
-3. The CSV file should have the following columns:
-   - `Url` - The source URL to test
-   - `Should Redirect To` - The expected destination URL after redirect
-
-The example file shows the format. Your local `Redirect Test Sheet.csv` will not be tracked by Git, so you can modify it without affecting the repository.
+You can edit this file to add or modify test URLs. Your changes can be committed and shared with others.
 
 ### Scheduler Mode
 

@@ -217,21 +217,7 @@ Failed URLs:
 
 def main():
     csv_file = "Redirect Test Sheet.csv"
-    example_file = "Redirect Test Sheet.example.csv"
     output_file = "redirect_report.html"
-    
-    # Check if CSV file exists
-    if not os.path.exists(csv_file):
-        print(f"Error: CSV file '{csv_file}' not found.")
-        if os.path.exists(example_file):
-            print(f"Please copy the example file to create your own:")
-            print(f'  cp "{example_file}" "{csv_file}"')
-            print(f"Then edit '{csv_file}' with your test URLs.")
-        else:
-            print(f"Please create '{csv_file}' with the following format:")
-            print("  Url,Should Redirect To")
-            print("  https://example.com/source,https://example.com/destination")
-        return
     
     results = []
     with open(csv_file, 'r', encoding='utf-8') as f:
