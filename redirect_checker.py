@@ -3,8 +3,6 @@ import requests
 import os
 import smtplib
 import time
-import shutil
-import pandas as pd
 from datetime import datetime
 from urllib.parse import urlparse
 from email.mime.text import MIMEText
@@ -12,10 +10,7 @@ from email.mime.multipart import MIMEMultipart
 
 try:
     from dotenv import load_dotenv
-    # Load .env from the script's directory
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    env_path = os.path.join(script_dir, '.env')
-    load_dotenv(env_path)
+    load_dotenv()
 except ImportError:
     pass
 
@@ -165,57 +160,6 @@ def send_power_automate_notification(results, passed, failed):
     except Exception as e:
         print(f"Failed to send Power Automate notification: {e}")
 
-def read_from_excel():
-    """Read redirect test data from local Excel file"""
-    excel_file = "Redirect Sheet.xlsx"
-    
-    if not os.path.exists(excel_file):
-        print(f"Excel file '{excel_file}' not found. Using local CSV file.")
-        return None
-    
-    try:
-        # Try to read directly first
-        df = pd.read_excel(excel_file)
-        
-        # Convert to list of dictionaries
-        data = []
-        for _, row in df.iterrows():
-            data.append({
-                'Url': row.get('Url', ''),
-                'Should Redirect To': row.get('Should Redirect To', '')
-            })
-        
-        print(f"Successfully loaded {len(data)} URLs from Excel file")
-        return data
-    except PermissionError:
-        # File is locked, try to make a copy
-        print("Excel file is locked (possibly open in Excel or syncing). Creating a temporary copy...")
-        try:
-            import shutil
-            temp_file = f"temp_{int(time.time())}_{excel_file}"
-            shutil.copy2(excel_file, temp_file)
-            df = pd.read_excel(temp_file)
-            os.remove(temp_file)
-            
-            # Convert to list of dictionaries
-            data = []
-            for _, row in df.iterrows():
-                data.append({
-                    'Url': row.get('Url', ''),
-                    'Should Redirect To': row.get('Should Redirect To', '')
-                })
-            
-            print(f"Successfully loaded {len(data)} URLs from Excel file (via temporary copy)")
-            return data
-        except Exception as e2:
-            print(f"Error creating temporary copy: {e2}")
-            print("Falling back to local CSV file")
-            return None
-    except Exception as e:
-        print(f"Error reading Excel file: {e}")
-        print("Falling back to local CSV file")
-        return None
-
 def send_email_notification(results, failed_count):
     smtp_server = os.environ.get('SMTP_SERVER')
     smtp_port = int(os.environ.get('SMTP_PORT', '587'))
@@ -275,19 +219,12 @@ def main():
     csv_file = "Redirect Test Sheet.csv"
     output_file = "redirect_report.html"
     
-    # Try to read from Excel file first
-    excel_data = read_from_excel()
-    
     results = []
-    
-    if excel_data:
-        # Use data from Excel file
-        for row in excel_data:
-            source = str(row['Url']).strip()
-            expected = str(row['Should Redirect To']).strip()
-            
-            if not source or not expected:
-                continue
+    with open(csv_file, 'r', encoding='utf-8') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            source = row['Url'].strip()
+            expected = row['Should Redirect To'].strip()
             
             print(f"Checking: {source}")
             is_match, actual, error = check_redirect(source, expected)
@@ -307,36 +244,6 @@ def main():
                 print(f"  Actual: {actual}")
                 if error:
                     print(f"  Error: {error}")
-    else:
-        # Fall back to local CSV file
-        if os.path.exists(csv_file):
-            with open(csv_file, 'r', encoding='utf-8') as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    source = row['Url'].strip()
-                    expected = row['Should Redirect To'].strip()
-                    
-                    print(f"Checking: {source}")
-                    is_match, actual, error = check_redirect(source, expected)
-                    
-                    results.append({
-                        'source': source,
-                        'expected': expected,
-                        'actual': actual or 'N/A',
-                        'status': 'pass' if is_match else 'fail',
-                        'error': error
-                    })
-                    
-                    status = "[PASS]" if is_match else "[FAIL]"
-                    print(f"  {status}")
-                    if not is_match:
-                        print(f"  Expected: {expected}")
-                        print(f"  Actual: {actual}")
-                        if error:
-                            print(f"  Error: {error}")
-        else:
-            print(f"Error: CSV file '{csv_file}' not found and Excel file not found.")
-            return
     
     generate_html_report(results, output_file)
     

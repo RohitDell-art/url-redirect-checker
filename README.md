@@ -4,14 +4,12 @@ A Python script that tests URL redirects and generates an HTML report with the r
 
 ## Features
 
-- Reads test cases from CSV file OR Excel file
+- Reads test cases from CSV file
 - Checks if source URLs redirect to expected destinations
 - Generates a detailed HTML report with pass/fail status
 - Supports Power Automate webhook notifications
 - Supports email notifications for failures
 - Scheduler mode for automated weekly runs
-- Automatic fallback to CSV if Excel file is not found
-- Handles locked Excel files by creating temporary copies
 
 ## Prerequisites
 
@@ -43,21 +41,15 @@ python redirect_checker.py
 ```
 
 This will:
-- Read URLs from `Redirect Sheet.xlsx` (if found) or `Redirect Test Sheet.csv` (fallback)
+- Read URLs from `Redirect Test Sheet.csv`
 - Test each redirect
 - Generate `redirect_report.html` with results
 
-### File Format
+### CSV Format
 
-The script supports both CSV and Excel files. Place either file in the same directory as the script:
-
-**CSV Format (`Redirect Test Sheet.csv`):**
-- Columns: `Url` and `Should Redirect To`
-
-**Excel Format (`Redirect Sheet.xlsx`):**
-- Same columns as CSV: `Url` and `Should Redirect To`
-- The script will automatically try to read from Excel first, then fall back to CSV
-- If the Excel file is locked (open in Excel or syncing), the script creates a temporary copy
+The CSV file should have the following columns:
+- `Url` - The source URL to test
+- `Should Redirect To` - The expected destination URL after redirect
 
 Example:
 ```csv
